@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <title>Моето приключение с четенето</title>
+    <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --success: #2ecc71;
+            --error: #e74c3c;
+        }
+
+        body {
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 100%);
+            font-family: 'Ubuntu', sans-serif;
+            overflow: hidden;
+        }
+
+        .main-card {
+            background: white;
+            padding: 60px;
+            border-radius: 50px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 85%;
+            max-width: 900px;
+            position: relative;
+            z-index: 2;
+            border: 8px solid #fff;
+        }
+
+        #sentence-text {
+            font-size: 4.5rem; /* Огромен класически шрифт */
+            font-weight: 700;
+            color: #2c3e50;
+            margin: 40px 0;
+            min-height: 180px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #feedback-msg {
+            font-size: 2rem;
+            height: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+
+        .btn-start {
+            padding: 20px 50px;
+            font-size: 1.8rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 100px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            font-family: 'Ubuntu', sans-serif;
+        }
+
+        .btn-start:hover { transform: scale(1.05); }
+
+        /* Изображението в долния десен ъгъл */
+        .decoration {
+            position: absolute;
+            bottom: -20px;
+            right: 10px;
+            width: 350px;
+            z-index: 1;
+            opacity: 0.9;
+        }
+
+        .status-bar {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #7f8c8d;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #bdc3c7;
+        }
+
+        .dot.active {
+            background: var(--error);
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="main-card">
+    <div class="status-bar">
+        <div id="mic-dot" class="dot"></div>
+        <span id="status-text">Микрофонът е изключен</span>
+    </div>
+    
+    <div id="feedback-msg">Готов ли си за четене?</div>
+    <div id="sentence-text">Натисни бутона!</div>
+    
+    <button class="btn-start" id="action-btn">Започни</button>
+</div>
+
+<img src="https://files.oaiusercontent.com/file-KAm168L6K8vT2K3B69W9kR?se=2024-10-24T12%3A34%3A56Z&sp=r&sv=2024-08-04&sr=b&rscc=max-age%3D604800%2C%20immutable%2C%20private&rscd=attachment%3B%20filename%3D13.png&sig=S8T2rL1vL6K8vT2K3B69W9kR" class="decoration" alt="Деца четят">
+
+<script>
+    const sentenceLibrary = [
+        "Мама пече вкусна торта.", "Котката спи на мекото легло.", "Слънцето грее ярко днес.", 
+        "Ето една червена ябълка.", "Кучето Шаро тича в тревата.", "Аз обичам моето семейство.",
+        "Птиците пеят сутрин.", "Зимата носи много сняг.", "Цветята ухаят много хубаво.",
+        "Рибата плува в чистата река.", "Мишо има нова синя топка.", "Лиса е хитра и умна.",
+        "В гората има високи борове.", "Днес отиваме на разходка.", "Баба плете топла жилетка.",
+        "Езерото е тихо и синьо.", "Моливът пише много лесно.", "Мечо обича сладък мед.",
+        "Врабчето кацна на прозореца.", "Корабът плава в морето.", "Дъждът мие зелените листа.",
+        "Яна има кукла с рокля.", "Влакът пътува бързо.", "Пеперудата има пъстри крила.",
+        "Дядо чете вестник на стола.", "Ябълката е сладка и сочна.", "Небето е пълно със звезди.",
+        "Книгата е наш най-добър приятел.", "Зайо обича да яде моркови.", "Есента багри листата в злато.",
+        "Пия топъл чай с лимон.", "Колата на татко е бърза.", "Щъркелът донесе пролетта.",
+        "Морето има големи вълни.", "Училището е весело място.", "Ани рисува красиво цвете.",
+        "Тортата има седем свещи.", "Слонът е много голямо животно.", "Мравката е много работлива.",
+        "Луната свети през нощта.", "Кокошката снесе бяло яйце.", "Пчелите събират прашец.",
+        "Моят дом е уютен и топъл.", "Обичам да карам колело.", "Месец май е много цветен.",
+        "Петър е смело момче.", "В парка има люлки и пързалки.", "Мама ме прегръща силно.",
+        "Чета приказка за принцеса.", "Жирафът има дълга шия."
+    ];
+
+    let currentTarget = "";
+    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = 'bg-BG';
+    recognition.continuous = true; // Поддържа микрофона отворен
+    recognition.interimResults = false;
+
+    const actionBtn = document.getElementById('action-btn');
+    const sentenceText = document.getElementById('sentence-text');
+    const feedbackMsg = document.getElementById('feedback-msg');
+    const micDot = document.getElementById('mic-dot');
+    const statusText = document.getElementById('status-text');
+
+    function getRandomSentence() {
+        return sentenceLibrary[Math.floor(Math.random() * sentenceLibrary.length)];
+    }
+
+    function clean(text) {
+        return text.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, "").trim();
+    }
+
+    function nextRound() {
+        currentTarget = getRandomSentence();
+        sentenceText.textContent = currentTarget;
+        sentenceText.style.color = "#2c3e50";
+        feedbackMsg.textContent = "Слушам те...";
+        feedbackMsg.style.color = "#7f8c8d";
+    }
+
+    actionBtn.onclick = () => {
+        actionBtn.style.display = 'none';
+        recognition.start();
+        nextRound();
+    };
+
+    recognition.onstart = () => {
+        micDot.classList.add('active');
+        statusText.textContent = "Микрофонът работи";
+    };
+
+    recognition.onresult = (event) => {
+        const lastIndex = event.results.length - 1;
+        const spoken = clean(event.results[lastIndex][0].transcript);
+        const target = clean(currentTarget);
+
+        if (spoken.includes(target) || target.includes(spoken)) {
+            feedbackMsg.textContent = "🌟 БРАВО! ПРАВИЛНО!";
+            feedbackMsg.style.color = "var(--success)";
+            sentenceText.style.color = "var(--success)";
+            
+            // Автоматично следващо след 1.5 секунди
+            setTimeout(nextRound, 1500);
+        } else {
+            feedbackMsg.textContent = "Опитай пак! (Чух: " + spoken + ")";
+            feedbackMsg.style.color = "var(--error)";
+        }
+    };
+
+    recognition.onerror = () => {
+        statusText.textContent = "Грешка с микрофона. Провери настройките.";
+    };
+
+    recognition.onend = () => {
+        // Рестартира автоматично, ако спре поради тишина
+        if (actionBtn.style.display === 'none') recognition.start();
+    };
+</script>
+
+</body>
+</html>
